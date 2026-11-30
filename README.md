@@ -1,5 +1,6 @@
 # Inventaris Umum & IT
 
+<<<<<<< HEAD
 Aplikasi pengelolaan aset dan barang habis pakai PT Petrokopindo Cipta Selaras. Terhubung dengan HaloDek lewat API. Laravel 10, tanpa npm/Node.
 
 ## Kebutuhan
@@ -9,6 +10,12 @@ Aplikasi pengelolaan aset dan barang habis pakai PT Petrokopindo Cipta Selaras. 
 
 ## Instalasi
 
+=======
+Aplikasi pengelolaan aset dan barang habis pakai PT Petrokopindo Cipta Selaras. Terhubung dengan HaloDek lewat API.
+
+## Instalasi
+
+>>>>>>> 69acb254353c61e961edac028186c34b15f5a79a
 1. Salin folder proyek, misalnya ke `D:\inventaris`, lalu buka Terminal Laragon di folder itu:
    ```bash
    composer install
@@ -33,7 +40,11 @@ Aplikasi pengelolaan aset dan barang habis pakai PT Petrokopindo Cipta Selaras. 
    php artisan serve --host=0.0.0.0 --port=8082
    ```
    Atau lewat Apache Laragon: `Listen 8082` + VirtualHost `*:8082` dengan `DocumentRoot` ke folder `public`. Izinkan port 8082 di Windows Firewall.
+<<<<<<< HEAD
 6. Login, buka menu **Pengguna**, klik **Ambil Sekarang** untuk mengambil data pegawai dan struktur organisasi dari HaloDek. Lalu **Beri Akses**: peran dan regu otomatis sama dengan di HaloDek, password awal = NIK.
+=======
+6. Login, buka menu **Pengguna**, klik **Ambil Sekarang** untuk mengambil data pegawai dan struktur organisasi dari HaloDek.
+>>>>>>> 69acb254353c61e961edac028186c34b15f5a79a
 
 **Login awal:** NIK `00001`, password `00001`. Segera ganti password.
 
@@ -59,6 +70,7 @@ composer install
 php artisan migrate
 php artisan optimize:clear
 ```
+<<<<<<< HEAD
 
 ## Memasang di IIS (Windows Server)
 
@@ -111,3 +123,5 @@ Jalankan `php artisan optimize:clear` dan cetak ulang stiker QR.
 ## Server sungguhan
 
 `.env`: `APP_ENV=production`, `APP_DEBUG=false`. Jangan commit `.env` dan jangan jalankan data contoh.
+=======
+>>>>>>> 69acb254353c61e961edac028186c34b15f5a79a
