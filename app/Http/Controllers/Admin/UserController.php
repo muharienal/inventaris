@@ -52,9 +52,10 @@ class UserController extends Controller
 
         return view('users.index', compact('users', 'search', 'role', 'state', 'unitId', 'roleCounts', 'units') + [
             'syncEnabled' => $sync->enabled(), 'lastSync' => $sync->last(),
-            // Orang yang bisa diberi akses (data dari HaloDek, belum punya akses): dropdown per bidang.
+            // Orang yang bisa diberi akses: belum punya akses di sini dan punya peran pengelola di HaloDek.
             'candidates' => $sync->enabled()
-                ? User::where('role', User::ROLE_KARYAWAN)->where('is_active', true)->orderBy('department')->orderBy('name')->get(['nik', 'name', 'department'])
+                ? User::where('role', User::ROLE_KARYAWAN)->where('is_active', true)->whereIn('halodek_role', User::ADMIN_ROLES)
+                    ->orderBy('department')->orderBy('name')->get(['nik', 'name', 'department', 'halodek_role', 'halodek_team'])
                 : collect(),
         ]);
     }
@@ -68,8 +69,8 @@ class UserController extends Controller
     }
 
     /**
-     * "Beri akses": orangnya sudah ada (data dari HaloDek), di sini hanya diberi peran Inventaris + unit.
-     * Data diri tidak diketik di Inventaris agar tidak ada dua versi data orang yang sama.
+     * "Beri akses": orangnya sudah ada (data dari HaloDek) dan peran + regunya langsung mengikuti HaloDek,
+     * jadi tidak dipilih lagi di sini. Password awal = NIK, wajib diganti saat masuk pertama.
      * Bila HaloDek belum tersambung, akun boleh dibuat manual (mode mandiri).
      */
     public function store(Request $request, EmployeeSync $sync): RedirectResponse
@@ -92,14 +93,17 @@ class UserController extends Controller
             if (! $person->is_active) {
                 throw ValidationException::withMessages(['nik' => "{$person->name} nonaktif di HaloDek."]);
             }
-            $data = $this->accessData($request);
+            if (! $person->hasHaloDekAdminRole() && $sync->refreshForUnknownNik()) {
+                $person->refresh(); // peran di HaloDek mungkin baru diubah, ambil data terbaru dulu
+            }
+            $data = $this->accessFromHaloDek($person);
         } else {
             $existing = User::where('nik', $nik)->first();
             $person = $existing && $existing->isKaryawan() ? $existing : null;
             $data = $this->validated($request, $person);
         }
 
-        $temp = User::temporaryPassword();
+        $temp = (string) ($person->nik ?? $data['nik']); // password awal = NIK
         $attrs = $data + ['password' => $temp, 'must_change_password' => true, 'is_active' => true]; // di-hash lewat cast
         $user = $person ? tap($person)->update($attrs) : User::create($attrs);
         if (! $sync->enabled()) {
@@ -141,14 +145,14 @@ class UserController extends Controller
         return back()->with('success', 'Data pengguna berhasil diperbarui.');
     }
 
-    /** Atur ulang password pengelola menjadi password sementara acak (ditampilkan sekali). */
+    /** Atur ulang password pengelola menjadi NIK-nya; wajib diganti saat masuk berikutnya. */
     public function resetPassword(User $user): RedirectResponse
     {
         if ($user->isKaryawan()) {
             return back()->with('error', 'Karyawan tidak memiliki akun, jadi tidak memakai password.');
         }
 
-        $temp = User::temporaryPassword();
+        $temp = (string) $user->nik;
         $user->update(['password' => $temp, 'must_change_password' => true]);
         Audit::log('user.reset_password', "Mereset password {$user->name} ({$user->nik}).", $user);
 
@@ -242,8 +246,8 @@ class UserController extends Controller
                 $unit = $units[$code] ?? throw ValidationException::withMessages(['regu' => 'Kepala Regu dan Staf wajib memiliki regu (kode: '.$units->keys()->implode(', ').').']);
             }
 
-            // Password acak tak diketahui; akun mendapat password sementara lewat "Atur ulang password".
-            $person->update(['role' => $role, 'unit_id' => $unit?->id, 'password' => User::unusablePassword(), 'must_change_password' => true]);
+            // Password awal = NIK, wajib diganti saat masuk pertama.
+            $person->update(['role' => $role, 'unit_id' => $unit?->id, 'password' => (string) $person->nik, 'must_change_password' => true]);
         });
 
         Audit::log('user.import', "Beri akses massal: {$result['ok']} orang.");
@@ -251,11 +255,32 @@ class UserController extends Controller
         $response = $this->importResponse($result, 'users.index', 'akses');
 
         return $result['ok'] > 0
-            ? $response->with('warning', 'Akun dari impor belum punya password. Buka tiap akun lalu pilih "Atur ulang password" untuk mendapatkan password sementara.')
+            ? $response->with('warning', 'Password awal akun dari impor = NIK masing-masing, wajib diganti saat masuk pertama.')
             : $response;
     }
 
     // ------------------------------------------------------------------ util
+
+    /** Peran & regu persis seperti di HaloDek (kode regu Inventaris = slug regu HaloDek). */
+    private function accessFromHaloDek(User $person): array
+    {
+        if (! $person->hasHaloDekAdminRole()) {
+            throw ValidationException::withMessages(['nik' => "{$person->name} belum punya peran pengelola di HaloDek (Superadmin, Manajer, Kepala Regu, atau Staf). Atur perannya dulu di HaloDek, lalu coba lagi."]);
+        }
+
+        $unitId = null;
+        if (in_array($person->halodek_role, User::UNIT_ROLES, true)) {
+            $unit = $person->halodek_team ? Unit::where('code', $person->halodek_team)->first() : null;
+            if (! $unit) {
+                throw ValidationException::withMessages(['nik' => $person->halodek_team
+                    ? "Regu {$person->name} di HaloDek ({$person->halodek_team}) tidak ada di Inventaris."
+                    : "{$person->name} belum punya regu di HaloDek. Atur regunya dulu di HaloDek, lalu coba lagi."]);
+            }
+            $unitId = $unit->id;
+        }
+
+        return ['role' => $person->halodek_role, 'unit_id' => $unitId];
+    }
 
     /** Peran & unit saja (data diri dari HaloDek). */
     private function accessData(Request $request): array

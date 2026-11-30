@@ -39,7 +39,7 @@ class User extends Authenticatable
 
     protected $fillable = [
         'nik', 'name', 'phone', 'division', 'department', 'position',
-        'role', 'unit_id', 'password', 'must_change_password', 'is_active', 'last_login_at',
+        'role', 'halodek_role', 'halodek_team', 'unit_id', 'password', 'must_change_password', 'is_active', 'last_login_at',
     ];
 
     protected $hidden = ['password', 'remember_token'];
@@ -146,6 +146,12 @@ class User extends Authenticatable
         $label = config("inventaris.roles.{$this->role}", ucfirst((string) $this->role));
 
         return $this->isUnitMember() && $this->unit ? $label.' '.$this->unit->name : $label;
+    }
+
+    /** Punya peran pengelola di HaloDek, jadi bisa langsung diberi akses Inventaris dengan peran yang sama. */
+    public function hasHaloDekAdminRole(): bool
+    {
+        return in_array($this->halodek_role, self::ADMIN_ROLES, true);
     }
 
     public function initials(): string

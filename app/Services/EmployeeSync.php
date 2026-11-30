@@ -88,6 +88,9 @@ class EmployeeSync
                     'position' => $cut($r['position'] ?? null, 100),
                     'phone' => $cut($r['phone'] ?? null, 30),
                     'is_active' => (bool) ($r['active'] ?? true),
+                    // Peran & regu di HaloDek: dipakai "Beri akses" agar akses Inventaris sama dengan HaloDek.
+                    'halodek_role' => in_array($r['role'] ?? null, [...User::ADMIN_ROLES, User::ROLE_KARYAWAN], true) ? $r['role'] : null,
+                    'halodek_team' => $cut(is_scalar($r['team'] ?? null) ? mb_strtolower((string) $r['team']) : null, 50),
                 ];
                 $user = $local->get($key);
 

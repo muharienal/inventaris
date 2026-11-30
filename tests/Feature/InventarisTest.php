@@ -334,7 +334,10 @@ class InventarisTest extends TestCase
     {
         $this->user(User::ROLE_KARYAWAN, null, ['nik' => '55555', 'name' => 'Sudah Keluar']);
         $this->fakeHaloDekEmployees([
-            ['nik' => '12345', 'name' => 'Rina Kartika', 'department' => 'Keuangan', 'position' => 'Staf', 'phone' => '6281234567890', 'active' => true],
+            ['nik' => '12345', 'name' => 'Rina Kartika', 'department' => 'Keuangan', 'position' => 'Staf', 'phone' => '6281234567890', 'role' => 'staf', 'team' => 'IT', 'active' => true],
+            ['nik' => '12346', 'name' => 'Budi Biasa', 'department' => 'Keuangan', 'role' => 'karyawan', 'active' => true],
+            ['nik' => '12347', 'name' => 'Sari Tanpa Regu', 'department' => 'Keuangan', 'role' => 'kepala_regu', 'team' => null, 'active' => true],
+            ['nik' => '12348', 'name' => 'Dodi Manajer', 'department' => 'Keuangan', 'role' => 'manajer', 'team' => 'it', 'active' => true],
             ['nik' => $this->emp->nik, 'name' => 'Nama Baru', 'department' => 'HRD', 'position' => null, 'phone' => null, 'active' => true],
             ['nik' => $this->it->nik, 'name' => 'Akun Tidak Diubah', 'department' => null, 'position' => null, 'phone' => null, 'active' => false],
         ]);
@@ -353,13 +356,24 @@ class InventarisTest extends TestCase
         $this->assertFalse(User::where('nik', '55555')->value('is_active'), 'karyawan yang tidak ada di HaloDek dinonaktifkan');
 
         // Tidak ada isian data diri di Inventaris: hanya "Beri akses" ke orang dari HaloDek.
+        // Peran & regu tidak dipilih: dropdown hanya berisi pengelola di HaloDek, lengkap dengan perannya.
         $this->actingAs($this->super)->get(route('users.index'))->assertSee('Beri akses')->assertDontSee('Tambah Akun')
-            ->assertSee('12345 - Rina Kartika', false)->assertDontSee('name="name"', false);
-        $this->actingAs($this->super)->post(route('users.store'), ['nik' => '99999', 'role' => 'staf', 'unit_id' => $this->unitIt->id])->assertSessionHasErrors('nik');
-        $this->actingAs($this->super)->post(route('users.store'), ['nik' => '12345 - Rina Kartika', 'role' => 'staf'])->assertSessionHasErrors('unit_id');
-        $this->actingAs($this->super)->post(route('users.store'), ['nik' => '12345 - Rina Kartika', 'name' => 'Diabaikan', 'role' => 'staf', 'unit_id' => $this->unitIt->id])->assertSessionHas('tempPassword');
+            ->assertSee('Rina Kartika (12345) - Staf IT')->assertSee('Dodi Manajer (12348) - Manajer')
+            ->assertDontSee('Budi Biasa (12346)')->assertSee('Bukan pengelola di HaloDek')
+            ->assertDontSee('name="name"', false)->assertDontSee('id="a-role"', false);
+        $this->actingAs($this->super)->post(route('users.store'), ['nik' => '99999'])->assertSessionHasErrors('nik');
+        $this->actingAs($this->super)->post(route('users.store'), ['nik' => '12346'])->assertSessionHasErrors('nik'); // karyawan di HaloDek
+        $this->actingAs($this->super)->post(route('users.store'), ['nik' => '12347'])->assertSessionHasErrors('nik'); // kepala regu tanpa regu
+        $this->actingAs($this->super)->post(route('users.store'), ['nik' => '12345 - Rina Kartika', 'name' => 'Diabaikan', 'role' => 'superadmin'])
+            ->assertSessionHas('tempPassword', ['name' => 'Rina Kartika', 'nik' => '12345', 'password' => '12345']);
         $rina->refresh();
-        $this->assertSame(['staf', 'Rina Kartika'], [$rina->role, $rina->name]);
+        $this->assertSame(['staf', 'Rina Kartika', $this->unitIt->id], [$rina->role, $rina->name, $rina->unit_id], 'peran & regu dari HaloDek, isian form diabaikan');
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('12345', $rina->password) && $rina->must_change_password, 'password awal = NIK');
+        $this->actingAs($this->super)->post(route('users.store'), ['nik' => '12348'])->assertSessionHas('success');
+        $this->assertSame(['manajer', null], [User::where('nik', '12348')->value('role'), User::where('nik', '12348')->value('unit_id')]);
+        $rina->update(['password' => 'sudah-diganti-1', 'must_change_password' => false]);
+        $this->actingAs($this->super)->post(route('users.reset-password', $rina))->assertSessionHas('tempPassword', ['name' => 'Rina Kartika', 'nik' => '12345', 'password' => '12345']);
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('12345', $rina->fresh()->password) && $rina->fresh()->must_change_password);
         $this->assertSame(1, User::where('nik', '12345')->count());
         $this->actingAs($this->super)->post(route('users.store'), ['nik' => '12345', 'role' => 'staf', 'unit_id' => $this->unitIt->id])->assertSessionHasErrors('nik');
 
@@ -542,6 +556,7 @@ class InventarisTest extends TestCase
         $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('a.csv', $csv);
         $this->actingAs($this->super)->post(route('users.import'), ['file' => $file])->assertSessionHas('success');
         $this->assertSame('staf', User::where('nik', '61001')->value('role'));
+        $this->assertTrue(\Illuminate\Support\Facades\Hash::check('61001', User::where('nik', '61001')->value('password')), 'password awal = NIK');
         $this->assertSame('karyawan', User::where('nik', '61002')->value('role'), 'staf tanpa unit ditolak');
         $this->assertNull(User::where('nik', '61003')->first(), 'NIK yang tidak ada di HaloDek ditolak');
     }

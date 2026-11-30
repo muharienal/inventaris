@@ -68,8 +68,10 @@
                     <td class="text-sm muted">{{ $u->isKaryawan() ? '-' : ($u->last_login_at ? $u->last_login_at->diffForHumans() : 'Belum pernah') }}@if ($u->must_change_password && ! $u->isKaryawan())<div class="text-xs" style="color:#B45309">Password awal</div>@endif</td>
                     <td><div class="actions">
                         @if ($u->isKaryawan())
-                            @if ($syncEnabled && $u->is_active)
-                                <button class="btn btn-secondary btn-sm" data-modal-open="access-modal" data-fill="{{ json_encode(['nik' => $u->nik.' - '.$u->name]) }}" title="Izinkan {{ $u->name }} masuk Inventaris"><x-icon name="key" :size="14" /> Beri Akses</button>
+                            @if ($syncEnabled && $u->is_active && $u->hasHaloDekAdminRole())
+                                <button class="btn btn-secondary btn-sm" data-modal-open="access-modal" data-action="{{ route('users.store') }}" data-method="POST" data-title="Beri Akses Inventaris" data-fill="{{ json_encode(['nik' => $u->nik]) }}" title="Izinkan {{ $u->name }} masuk Inventaris"><x-icon name="key" :size="14" /> Beri Akses</button>
+                            @elseif ($syncEnabled && $u->is_active)
+                                <span class="text-xs faint" title="Beri peran pengelola di HaloDek agar bisa diberi akses di sini">Bukan pengelola di HaloDek</span>
                             @endif
                         @else
                         @if ($syncEnabled)
@@ -79,7 +81,7 @@
                             <button class="btn btn-secondary btn-sm btn-icon" aria-label="Ubah" data-modal-open="user-modal" data-title="Ubah Pengguna" data-action="{{ route('users.update', $u) }}"
                                     data-fill="{{ json_encode(['nik' => $u->nik, 'name' => $u->name, 'phone' => $u->phone, 'division' => $u->division, 'department' => $u->department, 'position' => $u->position, 'role' => $u->role, 'unit_id' => $u->unit_id, 'is_active' => $u->is_active]) }}"><x-icon name="edit" :size="15" /></button>
                         @endif
-                        <form method="POST" action="{{ route('users.reset-password', $u) }}" data-confirm="Atur ulang password {{ $u->name }}? Password sementara akan ditampilkan sekali dan wajib diganti saat ia masuk berikutnya." data-confirm-title="Reset password" data-confirm-ok="Reset" data-confirm-tone="primary">@csrf
+                        <form method="POST" action="{{ route('users.reset-password', $u) }}" data-confirm="Atur ulang password {{ $u->name }} menjadi NIK-nya? Password wajib diganti saat ia masuk berikutnya." data-confirm-title="Reset password" data-confirm-ok="Reset" data-confirm-tone="primary">@csrf
                             <button class="btn btn-secondary btn-sm btn-icon" aria-label="Reset password {{ $u->name }}" title="Reset password"><x-icon name="lock" :size="15" /></button></form>
                         @if ($u->id !== auth()->id())
                             {{-- Mode terpusat: aktif/nonaktif diatur di form Ubah akses, jadi tombol terpisah tidak perlu. --}}
@@ -101,19 +103,23 @@
 
 @push('modals')
     @if ($syncEnabled)
-    {{-- Beri akses: pilih orang dari data HaloDek, lalu peran & regu. --}}
+    {{-- Beri akses: pilih orang dari data HaloDek; peran & regu langsung mengikuti HaloDek. --}}
+    @php $unitNames = $units->pluck('name', 'code')->mapWithKeys(fn ($n, $c) => [mb_strtolower($c) => $n]); @endphp
     <x-form-modal id="access-modal" create-title="Beri Akses Inventaris" :action="route('users.store')" submit="Beri Akses">
         <div style="display:grid;gap:16px">
-            <x-select name="nik" label="Orang" required hint="Hanya orang yang sudah ada di HaloDek dan belum punya akses. Orang baru ditambahkan dulu di HaloDek (Manajemen Pengguna).">
+            <x-select name="nik" label="Orang" required hint="Peran dan regu mengikuti HaloDek. Hanya orang yang punya peran pengelola di HaloDek dan belum punya akses di sini.">
                 <option value="">- Pilih orang -</option>
                 @foreach ($candidates->groupBy(fn ($u) => (string) $u->department) as $dept => $rows)
                     <optgroup label="{{ $dept !== '' ? 'Bidang '.$dept : 'Tanpa bidang' }}">
-                        @foreach ($rows as $u)<option value="{{ $u->nik }}" @selected((string) old('nik') === (string) $u->nik)>{{ $u->name }} ({{ $u->nik }})</option>@endforeach
+                        @foreach ($rows as $u)
+                            @php $access = config("inventaris.roles.{$u->halodek_role}").(in_array($u->halodek_role, \App\Models\User::UNIT_ROLES, true) ? ' '.($unitNames[$u->halodek_team] ?? $u->halodek_team ?? '(regu belum diatur)') : ''); @endphp
+                            <option value="{{ $u->nik }}" @selected((string) old('nik') === (string) $u->nik)>{{ $u->name }} ({{ $u->nik }}) - {{ $access }}</option>
+                        @endforeach
                     </optgroup>
                 @endforeach
             </x-select>
-            @include('users._access-fields', ['prefix' => 'a'])
-            <p class="hint" style="margin:0">Password sementara ditampilkan sekali setelah disimpan dan wajib diganti saat masuk pertama.</p>
+            @if ($candidates->isEmpty())<p class="hint" style="margin:0">Belum ada orang yang bisa diberi akses. Atur dulu perannya (Superadmin, Manajer, Kepala Regu, atau Staf) di HaloDek, lalu klik <b>Ambil Sekarang</b>.</p>@endif
+            <p class="hint" style="margin:0">Password awal = NIK, wajib diganti saat masuk pertama.</p>
         </div>
     </x-form-modal>
     <x-form-modal id="edit-access-modal" create-title="Ubah Akses" edit-title="Ubah Akses" :action="route('users.store')">
@@ -155,7 +161,7 @@
                     @error('unit_id')<span class="error">{{ $message }}</span>@enderror
                 </div>
                 <label class="check" data-show-on-edit hidden><input type="hidden" name="is_active" value="0"><input type="checkbox" name="is_active" value="1" checked> Akun aktif (bisa masuk)</label>
-                <p class="hint" data-hide-on-edit style="margin:0">Password sementara ditampilkan sekali setelah disimpan dan wajib diganti saat masuk pertama. Bila NIK sudah ada sebagai karyawan dari HaloDek, datanya dijadikan akun.</p>
+                <p class="hint" data-hide-on-edit style="margin:0">Password awal = NIK, wajib diganti saat masuk pertama. Bila NIK sudah ada sebagai karyawan dari HaloDek, datanya dijadikan akun.</p>
             </section>
         </div>
     </x-form-modal>
