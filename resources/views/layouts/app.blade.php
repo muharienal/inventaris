@@ -39,6 +39,7 @@
         <div class="side-group">Data induk</div>
         <a href="{{ route('locations.index') }}" class="side-link {{ $act($on('locations.*')) }}"><x-icon name="pin" :size="18" /> Lokasi &amp; ruangan</a>
         <a href="{{ route('categories.index') }}" class="side-link {{ $act($on('categories.*')) }}"><x-icon name="tag" :size="18" /> Kategori</a>
+        <a href="{{ route('org.index') }}" class="side-link {{ $act($on('org.*')) }}"><x-icon name="building" :size="18" /> Bidang &amp; divisi</a>
         @if ($me->isSuperadmin())
             <a href="{{ route('users.index') }}" class="side-link {{ $act($on('users.*')) }}"><x-icon name="users" :size="18" /> Pengguna</a>
         @endif
@@ -63,12 +64,12 @@
             </form>
 
         <div class="bar-actions">
-            <button type="button" class="app-chip" data-modal-open="pwa-modal" data-pwa-chip title="Pasang Inventaris di HP atau laptop">
-                <x-icon name="download" :size="15" /><span class="app-chip-t">Pasang Aplikasi</span>
+            <button type="button" class="app-chip" data-modal-open="pwa-modal" data-pwa-chip title="Pasang Aplikasi: buka Inventaris dari layar utama HP atau desktop laptop" aria-label="Pasang Aplikasi">
+                <x-icon name="download" :size="17" /><span class="app-chip-t">Pasang Aplikasi</span>
             </button>
             @if ($canManage)
-                @unless ($on('assets.index'))
-                    <a href="{{ route('assets.index', ['tambah' => 1]) }}" class="btn btn-cta btn-sm"><x-icon name="plus" :size="16" /> <span class="hide-xs">Tambah Aset</span></a>
+                @unless ($on('assets.index', 'consumables.*'))  {{-- halaman stok punya tombol Tambah Barang sendiri --}}
+                    <a href="{{ route('assets.index', ['tambah' => 1]) }}" class="btn btn-cta btn-sm" aria-label="Tambah Aset" title="Tambah Aset"><x-icon name="plus" :size="16" /> <span class="hide-xs">Tambah Aset</span></a>
                 @endunless
             @else
                 <span class="badge tone-blue plain" title="Akun supervisi hanya dapat melihat data">Mode lihat</span>

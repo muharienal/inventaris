@@ -278,18 +278,18 @@ class DemoSeeder extends Seeder
         $items = [
             ['it', 'Tinta & Toner', 'TNT-EPS-BK', 'Tinta Epson 003 Hitam', 'botol', 10, 4, [[40, 2, 'Budi Santoso (Keuangan)'], [21, 3, 'Fajar Nugroho (Keuangan)'], [6, 2, 'Siti Aisyah (HRD)']]],
             ['it', 'Tinta & Toner', 'TNR-HP-59A', 'Toner HP 59A', 'pcs', 4, 2, [[15, 1, 'Wulan Sari (HRD)']]],
-            ['it', 'Kabel & Konektor', 'KBL-LAN-5M', 'Kabel LAN Cat6 5 m', 'pcs', 20, 5, [[33, 4, 'Ruang Marketing'], [9, 2, 'Ruang Rapat Utama']]],
+            ['it', 'Kabel & Konektor', 'KBL-LAN-5M', 'Kabel LAN Cat6 5 m', 'pcs', 20, 5, [[33, 4, 'Andi Wijaya (Marketing)'], [9, 2, 'Lina Marlina (Rapat Utama)']]],
             ['it', 'Suku Cadang IT', 'SPR-MOUSE', 'Mouse USB Logitech', 'pcs', 8, 3, [[28, 2, 'Andi Wijaya (Marketing)'], [11, 3, 'Teguh Wibowo (Produksi)']]],
-            ['sarpras', 'Lampu & Listrik', 'LMP-LED-18', 'Lampu LED 18 W', 'pcs', 24, 10, [[45, 6, 'Koridor Gedung B'], [20, 8, 'Workshop Produksi'], [4, 4, 'Gudang']]],
-            ['sarpras', 'Kebersihan', 'KBR-PEL', 'Cairan Pel Lantai 5 L', 'jeriken', 10, 4, [[30, 3, 'Cleaning Service'], [10, 3, 'Cleaning Service']]],
-            ['sarpras', 'Suku Cadang Gedung', 'SPR-KERAN', 'Keran Wastafel Stainless', 'pcs', 5, 2, [[18, 1, 'Toilet Lt. 1']]],
-            ['kesekretariatan', 'Kertas', 'KRT-A4', 'Kertas A4 80 gsm', 'rim', 60, 20, [[50, 10, 'Ruang Finance'], [35, 8, 'Ruang HRD'], [14, 12, 'Ruang Marketing'], [2, 6, 'Lobby & Resepsionis']]],
-            ['kesekretariatan', 'Alat Tulis Kantor (ATK)', 'ATK-PLP', 'Pulpen Hitam', 'box', 12, 3, [[25, 3, 'Ruang Finance'], [8, 2, 'Ruang HRD']]],
-            ['kesekretariatan', 'Alat Tulis Kantor (ATK)', 'ATK-MAP', 'Map Plastik Snelhecter', 'pak', 6, 5, [[12, 3, 'Ruang HRD']]],
-            ['kesekretariatan', 'Konsumsi Rapat', 'KNS-AIR', 'Air Mineral 600 ml', 'dus', 15, 5, [[16, 4, 'Rapat Direksi'], [5, 6, 'Training Karyawan Baru']]],
-            ['keamanan', 'APD (Alat Pelindung Diri)', 'APD-MSK', 'Masker Medis', 'box', 20, 5, [[22, 5, 'Workshop Produksi']]],
+            ['sarpras', 'Lampu & Listrik', 'LMP-LED-18', 'Lampu LED 18 W', 'pcs', 24, 10, [[45, 6, 'Rizky Pratama (koridor Gedung B)'], [20, 8, 'Teguh Wibowo (Workshop Produksi)'], [4, 4, 'Joko Susilo (Gudang)']]],
+            ['sarpras', 'Kebersihan', 'KBR-PEL', 'Cairan Pel Lantai 5 L', 'jeriken', 10, 4, [[30, 3, 'Sri Wahyuni (Cleaning Service)'], [10, 3, 'Sri Wahyuni (Cleaning Service)']]],
+            ['sarpras', 'Suku Cadang Gedung', 'SPR-KERAN', 'Keran Wastafel Stainless', 'pcs', 5, 2, [[18, 1, 'Rizky Pratama (toilet Lt. 1)']]],
+            ['kesekretariatan', 'Kertas', 'KRT-A4', 'Kertas A4 80 gsm', 'rim', 60, 20, [[50, 10, 'Budi Santoso (Keuangan)'], [35, 8, 'Siti Aisyah (HRD)'], [14, 12, 'Andi Wijaya (Marketing)'], [2, 6, 'Rina Kusuma (Resepsionis)']]],
+            ['kesekretariatan', 'Alat Tulis Kantor (ATK)', 'ATK-PLP', 'Pulpen Hitam', 'box', 12, 3, [[25, 3, 'Fajar Nugroho (Keuangan)'], [8, 2, 'Wulan Sari (HRD)']]],
+            ['kesekretariatan', 'Alat Tulis Kantor (ATK)', 'ATK-MAP', 'Map Plastik Snelhecter', 'pak', 6, 5, [[12, 3, 'Siti Aisyah (HRD)']]],
+            ['kesekretariatan', 'Konsumsi Rapat', 'KNS-AIR', 'Air Mineral 600 ml', 'dus', 15, 5, [[16, 4, 'Lina Marlina (rapat direksi)'], [5, 6, 'Wulan Sari (training karyawan baru)']]],
+            ['keamanan', 'APD (Alat Pelindung Diri)', 'APD-MSK', 'Masker Medis', 'box', 20, 5, [[22, 5, 'Dewi Lestari (Produksi)']]],
             ['keamanan', 'APD (Alat Pelindung Diri)', 'APD-HELM', 'Helm Safety Kuning', 'pcs', 10, 4, [[19, 4, 'Dewi Lestari (Produksi)'], [3, 3, 'Teguh Wibowo (Produksi)']]],
-            ['keamanan', 'Perlengkapan K3', 'K3-P3K', 'Isi Kotak P3K', 'paket', 6, 2, [[27, 2, 'Pos Keamanan']]],
+            ['keamanan', 'Perlengkapan K3', 'K3-P3K', 'Isi Kotak P3K', 'paket', 6, 2, [[27, 2, 'Agus Salim (Pos Keamanan)']]],
         ];
 
         foreach ($items as [$u, $catName, $code, $name, $label, $initial, $min, $outs]) {

@@ -42,6 +42,12 @@ class AssetManager
             if (! $asset->isActive()) {
                 throw ValidationException::withMessages(['type' => 'Aset nonaktif tidak bisa dimutasi.']);
             }
+            // Aset Perbaikan/Rusak tidak diserahkan ke orang lain dulu; Tarik ke Gudang, Kembali, dan Pindah Lokasi
+            // tetap boleh, dengan status Perbaikan/Rusak dipertahankan.
+            $repair = $asset->isUnderRepair();
+            if ($repair && in_array($type, ['serah_terima', 'pinjam'], true)) {
+                throw ValidationException::withMessages(['type' => 'Aset berstatus '.$asset->statusLabel().'. Selesaikan perbaikannya atau ubah statusnya dulu, baru '.($type === 'pinjam' ? 'dipinjamkan' : 'dialihkan').'.']);
+            }
 
             // Penerima: satu karyawan, atau satu bidang/divisi. Yang nonaktif tidak bisa menerima aset.
             $toPerson = ! empty($data['holder_id']) ? User::active()->find($data['holder_id']) : null;
@@ -82,7 +88,7 @@ class AssetManager
                     $setHolder($toPerson, $toOrg);
                     $asset->fill([
                         'location_id' => $explicitLocation ?? $loan->from_location_id ?? $asset->location_id,
-                        'status' => ($toPerson || $toOrg) ? 'digunakan' : 'tersedia',
+                        'status' => $repair ? $asset->status : (($toPerson || $toOrg) ? 'digunakan' : 'tersedia'),
                     ]);
                     break;
                 case 'tarik':
@@ -91,7 +97,7 @@ class AssetManager
                     }
                     $toPerson = $toOrg = null;
                     $setHolder(null, null);
-                    $asset->fill(['location_id' => $toLocation, 'status' => 'tersedia']);
+                    $asset->fill(['location_id' => $toLocation, 'status' => $repair ? $asset->status : 'tersedia']);
                     break;
                 default:
                     throw ValidationException::withMessages(['type' => 'Jenis mutasi tidak dikenal.']);
@@ -157,7 +163,7 @@ class AssetManager
             if ($service->status === 'selesai' && ! $wasDone) {
                 $this->afterServiceDone($asset, $service);
             } elseif ($service->status === 'batal' && $asset->status === 'perbaikan' && ! $asset->services()->where('status', 'dijadwalkan')->where('type', 'perbaikan')->whereNull('asset_report_id')->exists()) {
-                $asset->update(['status' => $asset->hasHolder() ? 'digunakan' : 'tersedia']);
+                $asset->update(['status' => $asset->idleStatus()]); // pinjaman yang masih berjalan kembali "Dipinjam"
             }
 
             Audit::log('asset.service', "Servis {$asset->code} diubah menjadi {$service->statusLabel()}.", $asset);
@@ -171,7 +177,7 @@ class AssetManager
     {
         $updates = [];
         if ($asset->status === 'perbaikan' && ! $asset->services()->where('status', 'dijadwalkan')->where('type', 'perbaikan')->whereNull('asset_report_id')->whereKeyNot($service->id)->exists()) {
-            $updates['status'] = $asset->hasHolder() ? 'digunakan' : 'tersedia';
+            $updates['status'] = $asset->idleStatus(); // pinjaman yang masih berjalan kembali "Dipinjam"
         }
         if ($asset->service_interval_months) {
             $updates['next_service_at'] = Carbon::parse($service->completed_at ?? today())->addMonthsNoOverflow($asset->service_interval_months);

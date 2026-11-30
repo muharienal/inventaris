@@ -3,9 +3,12 @@
     $p     : awalan id unik per form (semua pilihan berupa dropdown dari database)
     $none  : tampilkan pilihan "Tidak ada" (form tambah aset)
     $label : judul pilihan jenis pemegang
+    $excludeNik / $excludeOrg : pemegang saat ini (tidak ditampilkan sebagai tujuan Alihkan/Pinjamkan)
 --}}
 @php
     $none = $none ?? false;
+    $excludeNik = (string) ($excludeNik ?? '');
+    $excludeOrg = (int) ($excludeOrg ?? 0);
     $oldType = old('holder_type', $none ? '' : 'orang');
     $groupErr = $errors->first('holder') ?: $errors->first('holder_type') ?: $errors->first('holder_org_id');
     $byDivision = $org['departments']->groupBy(fn ($d) => (int) $d->parent_id);
@@ -25,7 +28,7 @@
                 <label class="label" for="{{ $p }}-holder-nik">Karyawan</label>
                 <select class="select {{ $errors->has('holder_nik') ? 'is-invalid' : '' }}" name="holder_nik" id="{{ $p }}-holder-nik">
                     <option value="">- Pilih karyawan -</option>
-                    @foreach ($org['people']->groupBy(fn ($u) => (string) $u->department) as $dept => $rows)
+                    @foreach ($org['people']->reject(fn ($u) => $excludeNik !== '' && (string) $u->nik === $excludeNik)->groupBy(fn ($u) => (string) $u->department) as $dept => $rows)
                         <optgroup label="{{ $dept !== '' ? 'Bidang '.$dept : 'Tanpa bidang' }}">
                             @foreach ($rows as $u)<option value="{{ $u->nik }}" @selected((string) old('holder_nik') === (string) $u->nik)>{{ $u->name }} ({{ $u->nik }})</option>@endforeach
                         </optgroup>
@@ -41,7 +44,7 @@
                     <option value="">- Pilih bidang -</option>
                     @foreach ($byDivision as $divId => $rows)
                         <optgroup label="{{ $divId && isset($divNames[$divId]) ? 'Divisi '.$divNames[$divId] : 'Tanpa divisi' }}">
-                            @foreach ($rows as $d)<option value="{{ $d->id }}" @selected((int) old('holder_org_id') === $d->id)>{{ $d->name }}</option>@endforeach
+                            @foreach ($rows as $d)@continue($d->id === $excludeOrg)<option value="{{ $d->id }}" @selected((int) old('holder_org_id') === $d->id)>{{ $d->name }}</option>@endforeach
                         </optgroup>
                     @endforeach
                 </select>
@@ -52,7 +55,7 @@
                 <label class="label" for="{{ $p }}-holder-divisi">Divisi</label>
                 <select class="select" name="holder_org_id" id="{{ $p }}-holder-divisi" disabled>
                     <option value="">- Pilih divisi -</option>
-                    @foreach ($org['divisions'] as $d)<option value="{{ $d->id }}" @selected((int) old('holder_org_id') === $d->id)>{{ $d->name }}</option>@endforeach
+                    @foreach ($org['divisions'] as $d)@continue($d->id === $excludeOrg)<option value="{{ $d->id }}" @selected((int) old('holder_org_id') === $d->id)>{{ $d->name }}</option>@endforeach
                 </select>
             </div>
         </div>

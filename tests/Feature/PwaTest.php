@@ -25,7 +25,11 @@ class PwaTest extends TestCase
 
     public function test_pages_link_manifest_and_service_worker_never_caches_html(): void
     {
-        $this->get(route('login'))->assertOk()->assertSee('rel="manifest"', false)->assertSee('name="halodek-sw"', false)->assertSee('theme-color', false);
+        // Tamu (halaman login, cek QR publik) tidak ditawari pasang aplikasi; pegawai yang login ditawari.
+        $this->get(route('login'))->assertOk()->assertDontSee('rel="manifest"', false)->assertSee('theme-color', false);
+        $this->seedUnits();
+        $this->actingAs($this->user(User::ROLE_KEPALA_REGU, 'it', ['must_change_password' => false]))->get(route('dashboard'))
+            ->assertSee('rel="manifest"', false)->assertSee('name="halodek-sw"', false);
 
         $sw = file_get_contents(public_path('sw.js'));
         $this->assertStringContainsString("req.mode === 'navigate'", $sw);

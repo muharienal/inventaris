@@ -6,7 +6,7 @@
 @if ($units->count() > 1)
     <div class="tabs mb-4">
         @foreach ($units as $u)
-            <a class="tab {{ $u->id === $unit->id ? 'active' : '' }}" href="{{ route('consumables.index', ['unit' => $u->id]) }}">{{ $u->name }}</a>
+            <a class="tab {{ $u->id === $unit->id ? 'active' : '' }}" href="{{ route('consumables.index', array_filter(['unit' => $u->id, 'filter' => $filter])) }}">{{ $u->name }}</a>
         @endforeach
     </div>
 @endif

@@ -4,14 +4,15 @@
 
 @section('content')
 @php
-    $keep = fn (array $extra = []) => array_filter(['unit' => $unit->id, 'category' => $f['category'], 'status' => $f['status'] !== 'aktif' ? $f['status'] : null, 'q' => $f['q'] ?: null, 'perhatian' => $f['perhatian']] + $extra, fn ($v) => $v !== null && $v !== '');
+    $keep = fn (array $extra = []) => array_filter(['unit' => $unit->id, 'category' => $f['category'], 'status' => $f['status'] !== 'aktif' ? $f['status'] : null, 'q' => $f['q'] ?: null, 'perhatian' => $f['perhatian'], 'org' => $f['org']] + $extra, fn ($v) => $v !== null && $v !== '');
     $total = $statusCounts->except('nonaktif')->sum();
 @endphp
 
 @if ($units->count() > 1)
     <div class="tabs mb-4">
         @foreach ($units as $u)
-            <a class="tab {{ $u->id === $unit->id ? 'active' : '' }}" href="{{ route('assets.index', ['unit' => $u->id]) }}">{{ $u->name }}</a>
+            {{-- Pindah regu dengan filter "Perlu perhatian" / status yang sama (mis. dari tautan "Lihat semua" di Beranda). --}}
+            <a class="tab {{ $u->id === $unit->id ? 'active' : '' }}" href="{{ route('assets.index', array_filter(['unit' => $u->id, 'perhatian' => $f['perhatian'], 'status' => $f['status'] !== 'aktif' ? $f['status'] : null])) }}">{{ $u->name }}</a>
         @endforeach
     </div>
 @endif
@@ -42,12 +43,26 @@
         <div class="field"><label class="label" for="category">Kategori</label>
             <select class="select" id="category" name="category"><option value="">Semua</option>
                 @foreach ($categories as $c)<option value="{{ $c->id }}" @selected($f['category'] == $c->id)>{{ $c->name }} ({{ $c->assets_count }})</option>@endforeach</select></div>
+        @php $orgByDiv = $org['departments']->groupBy(fn ($d) => (int) $d->parent_id); $orgDivNames = $org['divisions']->pluck('name', 'id'); @endphp
+        @if ($org['divisions']->isNotEmpty() || $org['departments']->isNotEmpty())
+        <div class="field"><label class="label" for="org">Pemegang</label>
+            <select class="select" id="org" name="org"><option value="">Semua</option>
+                <optgroup label="Divisi">@foreach ($org['divisions'] as $d)<option value="{{ $d->id }}" @selected($f['org'] === $d->id)>Divisi {{ $d->name }}</option>@endforeach</optgroup>
+                @foreach ($orgByDiv as $divId => $rows)
+                    <optgroup label="Bidang · {{ $divId && isset($orgDivNames[$divId]) ? 'Divisi '.$orgDivNames[$divId] : 'tanpa divisi' }}">
+                        @foreach ($rows as $d)<option value="{{ $d->id }}" @selected($f['org'] === $d->id)>Bidang {{ $d->name }}</option>@endforeach
+                    </optgroup>
+                @endforeach
+            </select></div>
+        @endif
         <div class="field"><label class="label" for="perhatian">Perlu perhatian</label>
             <select class="select" id="perhatian" name="perhatian"><option value="">Semua</option>
                 <option value="servis" @selected($f['perhatian'] === 'servis')>Servis ≤ {{ config('inventaris.due_soon_days') }} hari</option>
                 <option value="garansi" @selected($f['perhatian'] === 'garansi')>Garansi/lisensi habis</option>
                 <option value="rusak" @selected($f['perhatian'] === 'rusak')>Kondisi tidak baik</option>
                 <option value="pemegang" @selected($f['perhatian'] === 'pemegang')>Pemegang sudah nonaktif</option>
+                <option value="terlambat" @selected($f['perhatian'] === 'terlambat')>Pinjaman lewat tenggat</option>
+                <option value="laporan" @selected($f['perhatian'] === 'laporan')>Ada laporan kendala aktif</option>
             </select></div>
     </form>
 

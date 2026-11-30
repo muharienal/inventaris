@@ -16,7 +16,7 @@
                     Terakhir diambil {{ \Illuminate\Support\Carbon::parse($lastSync['at'])->diffForHumans() }}:
                     <span class="{{ $lastSync['ok'] ? '' : 'danger-text' }}">{{ $lastSync['message'] }}</span>
                 @else
-                    Diambil otomatis tiap 5 menit, dan saat NIK pemegang belum dikenal.
+                    Diambil otomatis tiap 5 menit, bersama struktur divisi &amp; bidang.
                 @endif
             </div>
         </div>

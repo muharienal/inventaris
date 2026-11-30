@@ -232,7 +232,7 @@ class AssetController extends Controller
         [$person, $org] = in_array($data['type'], ['serah_terima', 'pinjam'], true) ? $this->holderFromInput($data, true) : [null, null];
         $movement = $this->manager->move($asset, $request->user(), $data['type'], ['holder_id' => $person?->id, 'holder_org_id' => $org?->id] + $data);
 
-        return back()->with('success', "{$movement->typeLabel()} tercatat.");
+        return back()->with('success', $movement->successMessage());
     }
 
     // ----------------------------------------------------------------- servis
@@ -375,7 +375,8 @@ class AssetController extends Controller
             'status' => $request->query('status', 'aktif'),
             'category' => $request->integer('category') ?: null,
             'q' => trim((string) $request->query('q')),
-            'perhatian' => $request->query('perhatian'), // servis | garansi | rusak | pemegang
+            'perhatian' => $request->query('perhatian'), // servis | garansi | rusak | pemegang | terlambat | laporan
+            'org' => $request->integer('org') ?: null, // pemegang = bidang/divisi tertentu
         ];
     }
 
@@ -391,6 +392,9 @@ class AssetController extends Controller
             ->when($f['perhatian'] === 'garansi', fn ($q) => $q->dueSoon($days))
             ->when($f['perhatian'] === 'rusak', fn ($q) => $q->where('condition', '!=', 'baik'))
             ->when($f['perhatian'] === 'pemegang', fn ($q) => $q->inactiveHolder())
+            ->when($f['perhatian'] === 'terlambat', fn ($q) => $q->whereHas('movements', fn ($m) => $m->where('type', 'pinjam')->whereNull('returned_at')->whereDate('due_back_at', '<', today())))
+            ->when($f['perhatian'] === 'laporan', fn ($q) => $q->whereHas('reports', fn ($r) => $r->whereIn('status', ['menunggu', 'diproses'])))
+            ->when($f['org'], fn ($q) => $q->whereNull('holder_id')->where('holder_org_id', $f['org']))
             ->when($f['q'] !== '', fn ($q) => $q->where(fn ($w) => $w
                 ->where('code', 'like', "%{$f['q']}%")
                 ->orWhere('name', 'like', "%{$f['q']}%")

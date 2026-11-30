@@ -632,3 +632,38 @@ body.lb-open { overflow: hidden; }
 @media (max-width: 720px) { .app-chip-t { display: none; } .app-chip { width: 38px; padding: 0; justify-content: center; } }
 .pwa-note { margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; background: #FFF4D6; border: 1px solid #F2C46D; color: #7A4300; font-size: 13.5px; line-height: 1.5; }
 .pwa-admin { display: block; margin-top: 4px; font-weight: 700; }
+
+/* ---------- Bidang & Divisi ---------- */
+.org-table .org-child td:first-child { padding-left: 34px; position: relative; }
+.org-table .org-child td:first-child::before { content: ""; position: absolute; left: 18px; top: 50%; width: 9px; height: 1px; background: var(--line); }
+.org-table .org-parent td { background: #F5F8F7; }
+.chip-link { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--r-sm); border: 1px solid var(--line); background: #fff; font-size: 13px; color: var(--ink); text-decoration: none; }
+.chip-link b { color: var(--teal); }
+.chip-link:hover { border-color: var(--teal); }
+@media (max-width: 760px) {
+    .org-table .org-parent { background: #F5F8F7; }
+    .org-table .org-parent td { background: none; }
+    .org-table .org-child td:first-child { padding-left: 16px; }
+    .org-table .org-child td:first-child::before { left: 2px; }
+}
+
+/* ---------- Beranda: Perlu Perhatian per kelompok ---------- */
+.attn-group + .attn-group { border-top: 1px solid var(--line); }
+.attn-head { display: flex; align-items: center; gap: 10px; padding: 12px 20px 6px; }
+.attn-head h3 { flex: 1; margin: 0; font-size: 14px; font-weight: 700; color: var(--ink); min-width: 0; line-height: 1.35; }
+.attn-head h3 .n { display: inline-block; margin-left: 6px; vertical-align: 1px; font-size: 12px; font-weight: 700; color: var(--muted); background: var(--line-soft); border-radius: 99px; padding: 1px 8px; }
+.attn-head .attn-ico { grid-row: auto; flex: none; }
+.attn-group .attn-list li { grid-template-columns: minmax(0, 1fr); padding: 6px 20px 6px 58px; border-top: 0; }
+.attn-group .attn-list .attn-meta { grid-column: 1; }
+.attn-group .attn-list { padding-bottom: 8px; }
+@media (max-width: 760px) { .attn-head { padding: 12px 14px 6px; } .attn-group .attn-list li { padding: 8px 14px 8px 52px; } }
+
+/* Tombol pasang aplikasi: cukup ikon (sama dengan HaloDek), keterangan lewat tooltip. */
+.bar-actions .app-chip-t { display: none; }
+.bar-actions .app-chip { width: 36px; height: 36px; padding: 0; justify-content: center; border-radius: var(--r-sm); }
+/* HP kecil: logo + tombol tetap satu baris (nama "Inventaris" disembunyikan, sama seperti HaloDek). */
+@media (max-width: 420px) {
+    .bar-brand b { display: none; }
+    .bar-actions { gap: 6px; }
+    .bar-actions .app-chip, .bar-actions .btn-cta { width: 34px; height: 34px; }
+}

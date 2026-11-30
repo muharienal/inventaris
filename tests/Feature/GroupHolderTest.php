@@ -70,7 +70,7 @@ class GroupHolderTest extends TestCase
         $a = $this->create(['holder_nik' => $this->emp->nik]);
 
         // Alihkan karyawan -> divisi.
-        $this->actingAs($this->it)->post(route('assets.move', $a), ['type' => 'serah_terima', 'holder_type' => 'divisi', 'holder_org_id' => $this->div->id])->assertSessionHas('success', 'Dialihkan tercatat.');
+        $this->actingAs($this->it)->post(route('assets.move', $a), ['type' => 'serah_terima', 'holder_type' => 'divisi', 'holder_org_id' => $this->div->id])->assertSessionHas('success', 'PRN-01 dialihkan ke Divisi Keuangan.');
         $a->refresh();
         $this->assertSame([null, $this->div->id, 'digunakan'], [$a->holder_id, $a->holder_org_id, $a->status]);
         $m = $a->movements()->first();
@@ -109,7 +109,7 @@ class GroupHolderTest extends TestCase
         ])->assertSessionHasErrors('status');
 
         $this->dept->update(['is_active' => false]);
-        $this->actingAs($this->it)->get(route('dashboard'))->assertSee('Bidang Akuntansi yang sudah nonaktif');
+        $this->actingAs($this->it)->get(route('dashboard'))->assertSee('Pemegang sudah nonaktif')->assertSee('Dipegang Bidang Akuntansi.');
         $this->actingAs($this->it)->get(route('assets.index', ['unit' => $this->unitIt->id, 'perhatian' => 'pemegang']))->assertSee('PRN-01');
         $this->actingAs($this->it)->post(route('assets.move', $a), ['type' => 'pinjam', 'holder_type' => 'bidang', 'holder_org_id' => $this->dept->id, 'due_back_at' => now()->addDay()->toDateString()])
             ->assertSessionHasErrors('holder_org_id');
@@ -193,5 +193,101 @@ class GroupHolderTest extends TestCase
         $this->actingAs($admin)->get(route('users.index'))->assertSee('Regu kelolaan')->assertDontSee('Unit kelolaan')->assertDontSee('<th>Unit</th>', false);
         $this->actingAs($admin)->get(route('dashboard'))->assertSee('Per Regu');
         $this->assertStringContainsString('nik,role,regu', $this->actingAs($admin)->get(route('users.template'))->streamedContent());
+    }
+
+    public function test_service_on_loaned_asset_returns_to_dipinjam_and_repair_blocks_handover(): void
+    {
+        $a = $this->create(['holder_nik' => $this->emp->nik]);
+        $this->actingAs($this->it)->post(route('assets.move', $a), ['type' => 'pinjam', 'holder_type' => 'bidang', 'holder_org_id' => $this->dept->id, 'due_back_at' => now()->addDays(3)->toDateString()])->assertSessionHas('success');
+        $this->actingAs($this->it)->post(route('assets.services.store', $a), ['type' => 'perbaikan', 'status' => 'dijadwalkan', 'scheduled_at' => today()->toDateString(), 'description' => 'Rol kertas'])->assertSessionHas('success');
+        $this->assertSame('perbaikan', $a->fresh()->status);
+
+        // Selama perbaikan: tidak bisa dialihkan / dipinjamkan, tombolnya disembunyikan.
+        $this->actingAs($this->it)->get(route('assets.show', $a))->assertSee('belum bisa dialihkan atau dipinjamkan')->assertDontSee('data-title="Alihkan Aset"', false);
+        $this->actingAs($this->it)->post(route('assets.move', $a->fresh()), ['type' => 'kembali'])->assertSessionHas('success');
+        // Kembali selama perbaikan: pemegang kembali ke karyawan, status tetap Perbaikan.
+        $this->assertSame([$this->emp->id, 'perbaikan'], [$a->fresh()->holder_id, $a->fresh()->status]);
+        $this->actingAs($this->it)->post(route('assets.move', $a), ['type' => 'serah_terima', 'holder_type' => 'divisi', 'holder_org_id' => $this->div->id])->assertSessionHasErrors('type');
+        $this->actingAs($this->it)->post(route('assets.move', $a), ['type' => 'tarik'])->assertSessionHas('success');
+        $this->assertSame([null, 'perbaikan'], [$a->fresh()->holder_id, $a->fresh()->status]);
+
+        // Perbaikan selesai -> status sesuai keadaan (di gudang: Tersedia).
+        $this->actingAs($this->it)->patch(route('assets.services.update', $a->services()->first()), ['status' => 'selesai', 'completed_at' => today()->toDateString()])->assertSessionHas('success');
+        $this->assertSame('tersedia', $a->fresh()->status);
+    }
+
+    public function test_service_finished_while_loan_still_open_keeps_dipinjam(): void
+    {
+        $a = $this->create();
+        $this->actingAs($this->it)->post(route('assets.move', $a), ['type' => 'pinjam', 'holder_type' => 'orang', 'holder_nik' => $this->emp->nik, 'due_back_at' => now()->addDays(3)->toDateString()]);
+        $this->actingAs($this->it)->post(route('assets.services.store', $a), ['type' => 'perbaikan', 'status' => 'dijadwalkan', 'scheduled_at' => today()->toDateString(), 'description' => 'X']);
+        $svc = $a->services()->first();
+        $this->actingAs($this->it)->patch(route('assets.services.update', $svc), ['status' => 'batal'])->assertSessionHas('success');
+        $this->assertSame('dipinjam', $a->fresh()->status);
+    }
+
+    public function test_rusak_asset_cannot_be_lent(): void
+    {
+        $a = $this->create();
+        $a->update(['status' => 'rusak']);
+        $this->actingAs($this->it)->post(route('assets.move', $a), ['type' => 'pinjam', 'holder_type' => 'bidang', 'holder_org_id' => $this->dept->id, 'due_back_at' => now()->addDay()->toDateString()])
+            ->assertSessionHasErrors('type');
+        $this->assertSame('rusak', $a->fresh()->status);
+    }
+
+    public function test_current_holder_not_offered_and_org_filter_and_summary(): void
+    {
+        $a = $this->create(['holder_type' => 'bidang', 'holder_org_id' => $this->dept->id]);
+        $b = $this->create(['code' => 'PRN-02', 'name' => 'Printer Dua', 'holder_nik' => $this->emp->nik]);
+
+        // Pilihan tujuan di jendela Alihkan/Pinjamkan tidak memuat pemegang saat ini.
+        $move = function (Asset $x, string $id) {
+            $html = $this->actingAs($this->it)->get(route('assets.show', $x))->getContent();
+            preg_match('/<select[^>]*id="'.$id.'"[^>]*>(.*?)<\/select>/s', $html, $m);
+
+            return $m[1] ?? '';
+        };
+        $this->assertStringNotContainsString('value="'.$this->dept->id.'"', $move($a, 'move-holder-bidang'));
+        $this->assertStringContainsString('value="'.$this->div->id.'"', $move($a, 'move-holder-divisi'));
+        $this->assertStringNotContainsString('value="'.$this->emp->nik.'"', $move($b, 'move-holder-nik'));
+        $this->assertStringContainsString('value="'.$this->emp->nik.'"', $move($a, 'move-holder-nik'));
+
+        $this->actingAs($this->it)->get(route('assets.index', ['org' => $this->dept->id]))->assertSee('PRN-01')->assertDontSee('PRN-02');
+        $this->actingAs($this->it)->get(route('org.index'))->assertOk()->assertSee('Bidang Akuntansi')->assertSee('Divisi Keuangan')
+            ->assertSee(e(route('assets.index', ['unit' => $this->unitIt->id, 'org' => $this->dept->id])), false);
+        $this->actingAs($this->it)->get(route('consumables.index'))->assertDontSee('Tambah Aset</span>', false);
+    }
+
+    public function test_dashboard_attention_is_grouped_limited_and_links_to_filtered_list(): void
+    {
+        foreach (range(1, 6) as $i) {
+            $this->create(['code' => "SRV-0{$i}", 'name' => "Mesin {$i}", 'next_service_at' => now()->subDays($i)->toDateString()]);
+        }
+        $loan = $this->create(['code' => 'PJM-01', 'name' => 'Proyektor']);
+        $this->actingAs($this->it)->post(route('assets.move', $loan), ['type' => 'pinjam', 'holder_type' => 'bidang', 'holder_org_id' => $this->dept->id, 'due_back_at' => now()->addDay()->toDateString()]);
+        $loan->movements()->where('type', 'pinjam')->update(['due_back_at' => now()->subDay()->toDateString()]);
+
+        $html = $this->actingAs($this->it)->get(route('dashboard'))->assertSee('Jadwal servis')->assertSee('Pinjaman lewat tenggat')->getContent();
+        $this->assertSame(4, substr_count($html, 'Terlewat sejak'));          // maksimal 4 baris per kelompok
+        $this->assertStringContainsString('<span class="n">6</span>', $html);   // total tetap ditampilkan
+        $this->assertStringContainsString(e(route('assets.index', ['unit' => $this->unitIt->id, 'perhatian' => 'servis'])), $html);
+
+        $this->actingAs($this->it)->get(route('assets.index', ['unit' => $this->unitIt->id, 'perhatian' => 'terlambat']))->assertSee('PJM-01')->assertDontSee('SRV-01');
+    }
+
+    public function test_move_messages_are_clear_sentences_and_ids_are_unique(): void
+    {
+        $a = $this->create(['holder_nik' => $this->emp->nik]);
+        $due = now()->addDays(3);
+        $this->actingAs($this->it)->post(route('assets.move', $a), ['type' => 'pinjam', 'holder_type' => 'bidang', 'holder_org_id' => $this->dept->id, 'due_back_at' => $due->toDateString()])
+            ->assertSessionHas('success', 'PRN-01 dipinjamkan ke Bidang Akuntansi sampai '.$due->translatedFormat('d M Y').'.');
+        $this->actingAs($this->it)->post(route('assets.move', $a), ['type' => 'kembali'])->assertSessionHas('success', 'PRN-01 sudah dikembalikan, kembali ke '.$this->emp->name.'.');
+        $this->actingAs($this->it)->post(route('assets.move', $a), ['type' => 'tarik'])->assertSessionHas('success', 'PRN-01 ditarik ke gudang.');
+        $other = Location::create(['name' => 'Gudang']);
+        $this->actingAs($this->it)->post(route('assets.move', $a), ['type' => 'pindah', 'location_id' => $other->id])->assertSessionHas('success', 'PRN-01 dipindahkan ke Gudang.');
+
+        $html = $this->actingAs($this->it)->get(route('assets.show', $a))->getContent();
+        preg_match_all('/\sid="([^"]+)"/', $html, $m);
+        $this->assertSame([], array_keys(array_filter(array_count_values($m[1]), fn ($n) => $n > 1)), 'id ganda di halaman aset');
     }
 }

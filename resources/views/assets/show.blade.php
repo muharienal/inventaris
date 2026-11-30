@@ -154,14 +154,19 @@
                             @if ($loan)
                                 <button class="btn btn-primary" data-modal-open="move-modal" data-fill='{"type":"kembali"}' data-action="{{ route('assets.move', $asset) }}" data-method="POST" data-title="Terima Kembali"><x-icon name="check-circle" :size="16" /> Terima Kembali</button>
                             @else
-                                <button class="btn btn-secondary" data-modal-open="move-modal" data-fill='{"type":"serah_terima"}' data-action="{{ route('assets.move', $asset) }}" data-method="POST" data-title="Alihkan Aset"><x-icon name="handshake" :size="16" /> Alihkan</button>
-                                <button class="btn btn-secondary" data-modal-open="move-modal" data-fill='{"type":"pinjam"}' data-action="{{ route('assets.move', $asset) }}" data-method="POST" data-title="Pinjamkan Aset"><x-icon name="clock" :size="16" /> Pinjamkan</button>
+                                @unless ($asset->isUnderRepair())
+                                    <button class="btn btn-secondary" data-modal-open="move-modal" data-fill='{"type":"serah_terima"}' data-action="{{ route('assets.move', $asset) }}" data-method="POST" data-title="Alihkan Aset"><x-icon name="handshake" :size="16" /> Alihkan</button>
+                                    <button class="btn btn-secondary" data-modal-open="move-modal" data-fill='{"type":"pinjam"}' data-action="{{ route('assets.move', $asset) }}" data-method="POST" data-title="Pinjamkan Aset"><x-icon name="clock" :size="16" /> Pinjamkan</button>
+                                @endunless
                                 <button class="btn btn-secondary" data-modal-open="move-modal" data-fill='{"type":"pindah"}' data-action="{{ route('assets.move', $asset) }}" data-method="POST" data-title="Pindah Lokasi"><x-icon name="pin" :size="16" /> Pindah Lokasi</button>
                                 @if ($asset->hasHolder())
                                     <button class="btn btn-secondary" data-modal-open="move-modal" data-fill='{"type":"tarik"}' data-action="{{ route('assets.move', $asset) }}" data-method="POST" data-title="Tarik ke Gudang"><x-icon name="box" :size="16" /> Tarik ke Gudang</button>
                                 @endif
                             @endif
                         </div>
+                        @if ($asset->isUnderRepair())
+                            <p class="hint" style="margin:0">Aset sedang <strong>{{ mb_strtolower($asset->statusLabel()) }}</strong>, jadi belum bisa dialihkan atau dipinjamkan. Selesaikan perbaikannya atau ubah statusnya dulu.</p>
+                        @endif
                     @else
                         <p class="hint" style="margin:0">Aset nonaktif tidak bisa dimutasi. Ubah statusnya dulu bila dipakai kembali.</p>
                     @endif
@@ -237,7 +242,8 @@
         <x-form-modal id="move-modal" create-title="Mutasi Aset" :action="route('assets.move', $asset)" submit="Simpan Mutasi">
             <div style="display:grid;gap:14px">
                 <input type="hidden" name="type" id="move-type" value="{{ old('type', 'serah_terima') }}">
-                <div data-move="serah_terima pinjam">@include('assets._holder-picker', ['p' => 'move', 'label' => 'Dialihkan / dipinjamkan ke'])</div>
+                <div data-move="serah_terima pinjam">@include('assets._holder-picker', ['p' => 'move', 'label' => 'Dialihkan / dipinjamkan ke',
+                    'excludeNik' => $asset->holder_id ? $asset->holder?->nik : null, 'excludeOrg' => $asset->holder_id ? null : $asset->holder_org_id])</div>
                 <div data-move="serah_terima pinjam pindah kembali tarik">
                     <x-select name="location_id" id="move-location" label="Lokasi">
                         <option value="" data-keep>- Tetap di lokasi sekarang -</option>
@@ -264,7 +270,7 @@
                 <div data-svc="dijadwalkan"><x-input name="scheduled_at" type="date" label="Tanggal jadwal" /></div>
                 <div data-svc="selesai" hidden><x-input name="completed_at" type="date" label="Tanggal selesai" :max="today()->toDateString()" /></div>
                 <div class="form-grid">
-                    <x-input name="vendor" label="Vendor / teknisi" maxlength="120" />
+                    <x-input name="vendor" id="svc-vendor" label="Vendor / teknisi" maxlength="120" />
                     <x-input name="cost" type="number" label="Biaya (Rp)" min="0" step="1" />
                 </div>
                 <x-textarea name="description" label="Keterangan" rows="2" maxlength="2000" placeholder="Mis. cuci AC, ganti kampas rem" />

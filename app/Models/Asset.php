@@ -88,6 +88,18 @@ class Asset extends Model
         return $this->movements()->where('type', 'pinjam')->whereNull('returned_at')->first();
     }
 
+    /** Status bila tidak sedang diperbaiki/rusak: Dipinjam (pinjaman masih berjalan), Digunakan (ada pemegang), atau Tersedia. */
+    public function idleStatus(): string
+    {
+        return $this->openLoan() ? 'dipinjam' : ($this->hasHolder() ? 'digunakan' : 'tersedia');
+    }
+
+    /** Sedang diperbaiki atau rusak: belum boleh dialihkan/dipinjamkan, dan statusnya tidak ditimpa mutasi lain. */
+    public function isUnderRepair(): bool
+    {
+        return in_array($this->status, ['perbaikan', 'rusak'], true);
+    }
+
     // -------------------------------------------------------------- tampilan
 
     public function label(): string

@@ -230,7 +230,7 @@ class InventarisTest extends TestCase
         $a = $this->createAsset(['next_service_at' => now()->addDays(5)->toDateString(), 'due_date' => now()->addDays(10)->toDateString()]);
         $this->actingAs($this->it)->get(route('assets.index', ['perhatian' => 'servis']))->assertSee($a->code);
         $this->actingAs($this->it)->get(route('assets.index', ['perhatian' => 'garansi']))->assertSee($a->code);
-        $this->actingAs($this->it)->get(route('dashboard'))->assertSee('Servis jatuh tempo');
+        $this->actingAs($this->it)->get(route('dashboard'))->assertSee('Jadwal servis')->assertSee('Jatuh tempo');
     }
 
     public function test_delete_asset_removes_photo_files(): void
@@ -466,7 +466,9 @@ class InventarisTest extends TestCase
         $this->postJson('/api/v1/report-events', ['status' => 'aneh'] + $payload, $this->api())->assertUnprocessable();
 
         $this->actingAs($this->it)->get(route('assets.show', $asset))->assertSee('IT-20261118-0001')->assertSee('Laporan kendala')->assertSee('1 masih aktif');
-        $this->actingAs($this->it)->get(route('dashboard'))->assertSee('Laporan kendala IT-20261118-0001');
+        $this->actingAs($this->it)->get(route('dashboard'))->assertSee('Laporan kendala aktif')->assertSee('IT-20261118-0001')
+            ->assertSee(e(route('assets.index', ['unit' => $asset->unit_id, 'perhatian' => 'laporan'])), false);
+        $this->actingAs($this->it)->get(route('assets.index', ['unit' => $asset->unit_id, 'perhatian' => 'laporan']))->assertSee($asset->code);
     }
 
     public function test_halodek_reports_become_repair_history_automatically(): void
@@ -588,7 +590,7 @@ class InventarisTest extends TestCase
             \App\Models\AssetReport::create(['asset_id' => $asset->id, 'report_id' => 900 + $n, 'report_number' => 'IT-X-'.$n, 'title' => 'Rusak', 'status' => 'menunggu', 'status_label' => 'Menunggu', 'reported_at' => now()->subMinutes($n)]);
         }
         $this->actingAs($this->it)->get(route('dashboard'))->assertOk()->assertSee('Tinta Hitam')
-            ->assertSee('3 laporan kendala aktif, terbaru IT-X-1')->assertDontSee('IT-X-2');
+            ->assertSee('3 laporan, terbaru IT-X-1')->assertDontSee('IT-X-2');
     }
 
     public function test_qr_sticker_has_both_logos_and_audit_log_is_readable(): void
@@ -624,7 +626,7 @@ class InventarisTest extends TestCase
     {
         $asset = $this->createAsset(['holder_nik' => $this->emp->nik]);
         $this->emp->update(['is_active' => false]);
-        $this->actingAs($this->it)->get(route('dashboard'))->assertSee('yang sudah nonaktif');
+        $this->actingAs($this->it)->get(route('dashboard'))->assertSee('Pemegang sudah nonaktif');
         $this->actingAs($this->it)->get(route('assets.index', ['perhatian' => 'pemegang']))->assertSee($asset->code);
         $this->actingAs($this->it)->get(route('assets.show', $asset))->assertSee('sudah nonaktif. Alihkan aset ini');
         // Tarik ke gudang tetap bisa.

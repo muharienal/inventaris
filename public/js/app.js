@@ -222,7 +222,9 @@
      * - Jendela ajakan muncul sekali tiap login selama aplikasi belum dipasang di perangkat ini.
      * - Browser yang mendukung (HTTPS): pasang langsung. Selain itu: langkah manual sesuai perangkat. */
     (function () {
-        var KEY = 'pwa-installed';
+        // Disimpan per pengguna: di PC bersama, tanda "Sudah Terpasang" milik satu orang tidak menyembunyikan ajakan untuk orang lain.
+        var pm = document.getElementById('pwa-modal');
+        var KEY = 'pwa-installed' + (pm && pm.getAttribute('data-pwa-user') ? ':' + pm.getAttribute('data-pwa-user') : '');
         var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
         var store = { get: function () { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } },
             set: function () { try { localStorage.setItem(KEY, '1'); } catch (e) { /* mode privat */ } } };

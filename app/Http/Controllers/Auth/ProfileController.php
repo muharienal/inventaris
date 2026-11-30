@@ -20,7 +20,7 @@ class ProfileController extends Controller
         $user = $request->user();
 
         if (app(\App\Services\EmployeeSync::class)->enabled()) {
-            return back()->with('error', 'Data diri diambil dari HaloDek. Ubah No. HP lewat Profil di HaloDek.');
+            return back()->with('error', 'Data diri diambil dari HaloDek. Ubah No. WhatsApp lewat Profil di HaloDek.');
         }
         $data = $request->validate(['phone' => ['nullable', 'string', 'max:30']]);
         $user->update($data);

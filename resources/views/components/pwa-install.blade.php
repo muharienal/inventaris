@@ -4,7 +4,7 @@
     - Bila tidak (mis. alamat masih http di jaringan kantor): langkah manual sesuai perangkat.
     $auto: dibuka otomatis sekali tiap login, selama aplikasi belum dipasang di perangkat ini.
 --}}
-<div class="modal" id="pwa-modal" role="dialog" aria-modal="true" aria-labelledby="pwa-modal-title" @if ($auto ?? false) data-pwa-auto @endif>
+<div class="modal" id="pwa-modal" role="dialog" aria-modal="true" aria-labelledby="pwa-modal-title" data-pwa-user="{{ auth()->id() }}" @if ($auto ?? false) data-pwa-auto @endif>
     <div class="modal-dialog sm">
         <div class="modal-head">
             <h3 id="pwa-modal-title">Pasang Inventaris sebagai aplikasi</h3>

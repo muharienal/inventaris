@@ -22,39 +22,68 @@
             @if ($none)
                 <x-empty icon="check-circle" title="Semua aman">Tidak ada servis, garansi, pinjaman, stok, atau laporan kendala yang perlu ditindaklanjuti.</x-empty>
             @else
-                <ul class="attn-list">
-                    @foreach ($attention['overdueLoans'] as $m)
-                        <li><span class="attn-ico tone-red"><x-icon name="clock" :size="16" /></span>
-                            <a href="{{ route('assets.show', $m->asset_id) }}"><strong>{{ $m->asset->code }}</strong> {{ $m->asset->name }}</a>
-                            <span class="attn-meta">Pinjaman {{ $m->to_holder_name }} lewat tenggat {{ $m->due_back_at->translatedFormat('d M') }}</span></li>
-                    @endforeach
-                    @foreach ($attention['reports'] as $group)
-                        @php $r = $group->first(); @endphp
-                        <li><span class="attn-ico tone-orange"><x-icon name="alert" :size="16" /></span>
-                            <a href="{{ route('assets.show', $r->asset_id) }}"><strong>{{ $r->asset->code }}</strong> {{ $r->asset->name }}</a>
-                            <span class="attn-meta">{{ $group->count() > 1 ? $group->count().' laporan kendala aktif, terbaru '.$r->report_number : 'Laporan kendala '.$r->report_number }} · {{ $r->status_label }}</span></li>
-                    @endforeach
-                    @foreach ($attention['inactiveHolders'] as $a)
-                        <li><span class="attn-ico tone-red"><x-icon name="user" :size="16" /></span>
-                            <a href="{{ route('assets.show', $a) }}"><strong>{{ $a->code }}</strong> {{ $a->name }}</a>
-                            <span class="attn-meta">Dipegang {{ $a->holderName() }} yang sudah nonaktif. Alihkan atau tarik ke gudang.</span></li>
-                    @endforeach
-                    @foreach ($attention['service'] as $a)
-                        <li><span class="attn-ico tone-amber"><x-icon name="wrench" :size="16" /></span>
-                            <a href="{{ route('assets.show', $a) }}"><strong>{{ $a->code }}</strong> {{ $a->name }}</a>
-                            <span class="attn-meta">Servis {{ $a->next_service_at->isPast() ? 'terlewat sejak' : 'jatuh tempo' }} {{ $a->next_service_at->translatedFormat('d M Y') }}</span></li>
-                    @endforeach
-                    @foreach ($attention['expiring'] as $a)
-                        <li><span class="attn-ico tone-violet"><x-icon name="calendar" :size="16" /></span>
-                            <a href="{{ route('assets.show', $a) }}"><strong>{{ $a->code }}</strong> {{ $a->name }}</a>
-                            <span class="attn-meta">Garansi/lisensi {{ $a->due_date->isPast() ? 'sudah berakhir' : 'berakhir' }} {{ $a->due_date->translatedFormat('d M Y') }}</span></li>
-                    @endforeach
-                    @foreach ($attention['lowStock'] as $c)
-                        <li><span class="attn-ico tone-red"><x-icon name="box" :size="16" /></span>
-                            <a href="{{ route('consumables.show', $c) }}"><strong>{{ $c->name }}</strong></a>
-                            <span class="attn-meta">Sisa {{ $c->stock }} {{ $c->unit_label }} (minimum {{ $c->min_stock }})</span></li>
-                    @endforeach
-                </ul>
+                @php
+                    // [kunci, judul, ikon, warna]; tiap kelompok menampilkan beberapa baris teratas + total + "Lihat semua".
+                    $groups = [
+                        ['overdueLoans', 'Pinjaman lewat tenggat', 'clock', 'red'],
+                        ['reports', 'Laporan kendala aktif', 'alert', 'orange'],
+                        ['inactiveHolders', 'Pemegang sudah nonaktif', 'user', 'red'],
+                        ['service', 'Jadwal servis', 'wrench', 'amber'],
+                        ['expiring', 'Garansi / lisensi', 'calendar', 'violet'],
+                        ['lowStock', 'Stok menipis', 'box', 'red'],
+                    ];
+                @endphp
+                @foreach ($groups as [$key, $title, $icon, $tone])
+                    @continue($attention[$key]->isEmpty())
+                    <section class="attn-group">
+                        <div class="attn-head">
+                            <span class="attn-ico tone-{{ $tone }}"><x-icon :name="$icon" :size="15" /></span>
+                            <h3>{{ $title }} <span class="n">{{ $attentionCount[$key] }}</span></h3>
+                            <a class="text-sm strong nowrap" href="{{ $attentionLink[$key] }}">Lihat semua</a>
+                        </div>
+                        <ul class="attn-list">
+                            @switch($key)
+                                @case('overdueLoans')
+                                    @foreach ($attention[$key] as $m)
+                                        <li><a href="{{ route('assets.show', $m->asset_id) }}"><strong>{{ $m->asset->code }}</strong> {{ $m->asset->name }}</a>
+                                            <span class="attn-meta">{{ $m->to_holder_name }} · tenggat {{ $m->due_back_at->translatedFormat('d M') }}</span></li>
+                                    @endforeach
+                                    @break
+                                @case('reports')
+                                    @foreach ($attention[$key] as $group)
+                                        @php $r = $group->first(); @endphp
+                                        <li><a href="{{ route('assets.show', $r->asset_id) }}"><strong>{{ $r->asset->code }}</strong> {{ $r->asset->name }}</a>
+                                            <span class="attn-meta">{{ $group->count() > 1 ? $group->count().' laporan, terbaru '.$r->report_number : $r->report_number }} · {{ $r->status_label }}</span></li>
+                                    @endforeach
+                                    @break
+                                @case('inactiveHolders')
+                                    @foreach ($attention[$key] as $a)
+                                        <li><a href="{{ route('assets.show', $a) }}"><strong>{{ $a->code }}</strong> {{ $a->name }}</a>
+                                            <span class="attn-meta">Dipegang {{ $a->holderName() }}. Alihkan atau tarik ke gudang.</span></li>
+                                    @endforeach
+                                    @break
+                                @case('service')
+                                    @foreach ($attention[$key] as $a)
+                                        <li><a href="{{ route('assets.show', $a) }}"><strong>{{ $a->code }}</strong> {{ $a->name }}</a>
+                                            <span class="attn-meta">{{ $a->next_service_at->isPast() ? 'Terlewat sejak' : 'Jatuh tempo' }} {{ $a->next_service_at->translatedFormat('d M Y') }}</span></li>
+                                    @endforeach
+                                    @break
+                                @case('expiring')
+                                    @foreach ($attention[$key] as $a)
+                                        <li><a href="{{ route('assets.show', $a) }}"><strong>{{ $a->code }}</strong> {{ $a->name }}</a>
+                                            <span class="attn-meta">{{ $a->due_date->isPast() ? 'Sudah berakhir' : 'Berakhir' }} {{ $a->due_date->translatedFormat('d M Y') }}</span></li>
+                                    @endforeach
+                                    @break
+                                @case('lowStock')
+                                    @foreach ($attention[$key] as $c)
+                                        <li><a href="{{ route('consumables.show', $c) }}"><strong>{{ $c->name }}</strong></a>
+                                            <span class="attn-meta">Sisa {{ $c->stock }} {{ $c->unit_label }} (minimum {{ $c->min_stock }})</span></li>
+                                    @endforeach
+                                    @break
+                            @endswitch
+                        </ul>
+                    </section>
+                @endforeach
             @endif
         </div>
 

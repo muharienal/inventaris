@@ -44,6 +44,23 @@ class AssetMovement extends Model
         return config("inventaris.movements.{$this->type}", ucfirst($this->type));
     }
 
+    /** Pesan setelah mutasi disimpan, mis. "AST-0200 dialihkan ke Bidang SDM." */
+    public function successMessage(): string
+    {
+        $code = $this->asset?->code ?? 'Aset';
+        $to = $this->to_holder_name;
+        $loc = $this->toLocation?->name;
+
+        return match ($this->type) {
+            'serah_terima' => "{$code} dialihkan ke {$to}.",
+            'pinjam' => "{$code} dipinjamkan ke {$to} sampai ".$this->due_back_at?->translatedFormat('d M Y').'.',
+            'kembali' => "{$code} sudah dikembalikan".($to ? ", kembali ke {$to}." : ' ke gudang.'),
+            'tarik' => "{$code} ditarik ke gudang.",
+            'pindah' => "{$code} dipindahkan".($loc ? " ke {$loc}." : '.'),
+            default => "{$code}: {$this->typeLabel()}.",
+        };
+    }
+
     public function isOverdue(): bool
     {
         return $this->type === 'pinjam' && ! $this->returned_at && $this->due_back_at && $this->due_back_at->lt(today());

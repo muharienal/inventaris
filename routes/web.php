@@ -10,6 +10,7 @@ use App\Http\Controllers\ConsumableController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocationController;
+use App\Http\Controllers\OrgUnitController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -49,6 +50,7 @@ Route::middleware(['auth', 'account', 'throttle:writes'])->group(function () {
 
         Route::get('/kategori', [CategoryController::class, 'index'])->name('categories.index');
         Route::get('/lokasi', [LocationController::class, 'index'])->name('locations.index');
+        Route::get('/bidang-divisi', [OrgUnitController::class, 'index'])->name('org.index');
     });
 
     // ===== PEKERJAAN HARIAN (Superadmin, Kepala Regu, Staf; Manajer tidak) =====
