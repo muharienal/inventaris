@@ -66,11 +66,6 @@ class User extends Authenticatable
         return $this->hasMany(Asset::class, 'holder_id');
     }
 
-    public function stockRequests(): HasMany
-    {
-        return $this->hasMany(ConsumableRequest::class);
-    }
-
     // ------------------------------------------------------------- password
 
     /** Password sementara acak (12 karakter, huruf + angka, tanpa karakter yang mirip). */

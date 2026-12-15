@@ -6,7 +6,6 @@ use App\Models\Asset;
 use App\Models\AssetReport;
 use App\Models\Category;
 use App\Models\Consumable;
-use App\Models\ConsumableRequest;
 use App\Models\Location;
 use App\Models\Unit;
 use App\Models\User;
